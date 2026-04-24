@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THUẾ CƠ SỞ 18</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <style>
+        :root { --primary: #d32f2f; --success: #0f9d58; --warning: #f4b400; --bg: #f1f3f4; --text: #3c4043; }
+        body { font-family: 'Roboto', Arial, sans-serif; background: var(--bg); margin: 0; padding: 0; color: var(--text); }
+        .app-container { max-width: 500px; margin: 0 auto; background: white; min-height: 100vh; }
+        
+        /* Header mới */
+        .header { background: var(--primary); color: white; padding: 20px; text-align: center; font-weight: bold; font-size: 18px; text-transform: uppercase; letter-spacing: 1px; }
+        
+        .section { padding: 15px; border-bottom: 8px solid #f1f3f4; }
+        .user-box { background: #f8f9fa; padding: 15px; border-radius: 12px; margin-bottom: 15px; border: 1px solid #dadce0; }
+        .welcome-msg { font-weight: bold; color: #1a73e8; text-align: center; padding: 10px; font-size: 16px; }
+        
+        /* Hiệu ứng dải chữ chạy màu đỏ */
+        .marquee-status { 
+            background: #ff0000; 
+            color: white; 
+            padding: 10px 0; 
+            margin: 10px 0; 
+            overflow: hidden; 
+            white-space: nowrap; 
+            position: relative;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .marquee-text {
+            display: inline-block;
+            padding-left: 100%;
+            animation: marquee 10s linear infinite;
+        }
+        @keyframes marquee {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(-100%, 0); }
+        }
+
+        .btn-group { display: flex; gap: 10px; }
+        .btn { flex: 1; padding: 16px; border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; transition: opacity 0.2s; }
+        .btn:active { opacity: 0.8; }
+        .btn-in { background: var(--success); }
+        .btn-out { background: var(--warning); }
+        
+        /* Calendar */
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid #dadce0; }
+        .cal-label { padding: 8px 0; text-align: center; font-size: 11px; font-weight: bold; background: #eee; }
+        .cal-day { height: 75px; border: 0.5px solid #eee; position: relative; padding: 2px; background: #fff; display: flex; flex-direction: column; align-items: center; overflow-y: auto; }
+        .cal-day .num { font-size: 12px; align-self: flex-start; }
+        .check-time { font-size: 9px; width: 95%; color: white; border-radius: 3px; display: block; margin-top: 2px; text-align: center; cursor: pointer; padding: 1px 0; }
+        .time-in { background: var(--success); }
+        .time-out { background: var(--warning); }
+
+        /* Camera Modal */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 1000; display: none; flex-direction: column; align-items: center; justify-content: center; }
+        .video-wrapper { position: relative; width: 90%; max-width: 400px; aspect-ratio: 3/4; overflow: hidden; border-radius: 20px; border: 3px solid #fff; }
+        video { width: 100%; height: 100%; object-fit: cover; }
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        
+        .snap-btn { margin-top: 20px; padding: 15px 40px; border-radius: 30px; border: none; background: var(--success); color: white; font-weight: bold; font-size: 18px; }
+        .snap-btn:disabled { background: #555; opacity: 0.5; }
+        .manual-btn { margin-top: 10px; color: #aaa; font-size: 13px; text-decoration: underline; cursor: pointer; display: none; }
+        .close-btn { position: absolute; top: 20px; right: 20px; color: white; font-size: 24px; cursor: pointer; }
+        
+        #photo-viewer { background: rgba(0,0,0,0.95); }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="header">THUẾ CƠ SỞ 18</div>
+
+    <div class="section">
+        <div id="user-form-area" class="user-box">
+            <input type="text" id="user-name" placeholder="Họ và Tên Cán bộ" style="width:100%; padding:12px; margin-bottom:10px; border-radius:8px; border:1px solid #ccc; box-sizing: border-box;">
+            <input type="tel" id="user-phone" placeholder="Số điện thoại" style="width:100%; padding:12px; border-radius:8px; border:1px solid #ccc; box-sizing: border-box;">
+        </div>
+        
+        <div id="welcome-area" class="welcome-msg hidden"></div>
+        
+        <div class="marquee-status">
+            <div class="marquee-text" id="status-msg"> • VUI LÒNG BẬT ĐỊNH VỊ</div>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn btn-in" onclick="handleAction('GIỜ ĐẾN')">CHECK IN</button>
+            <button class="btn btn-out" onclick="handleAction('GIỜ VỀ')">CHECK OUL</button>
+        </div>
+    </div>
+
+    <div class="section">
+        <div style="font-weight:bold; margin-bottom:10px; color: #5f6368;">LỊCH SỬ THÁNG <span id="cur-month"></span></div>
+        <div class="cal-grid" id="calendar-grid">
+            <div class="cal-label">T2</div><div class="cal-label">T3</div><div class="cal-label">T4</div>
+            <div class="cal-label">T5</div><div class="cal-label">T6</div><div class="cal-label">T7</div><div class="cal-label">CN</div>
+        </div>
+    </div>
+</div>
+
+<div id="camera-modal" class="modal">
+    <span class="close-btn" onclick="closeCamera()">×</span>
+    <div class="video-wrapper">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="overlay"></canvas>
+    </div>
+    <div id="ai-status" style="color:white; margin:15px; text-align:center;">Đang khởi tạo AI...</div>
+    <button id="snap-btn" class="snap-btn" onclick="takeSnapshot()" disabled>CHỜ NHẬN DIỆN...</button>
+    <div id="manual-trigger" class="manual-btn" onclick="enableManual()">Gặp lỗi? </div>
+</div>
+
+<div id="photo-viewer" class="modal" onclick="this.style.display='none'">
+    <img id="view-img" style="max-width:90%; border-radius:10px;">
+    <p id="view-info" style="color:white; margin-top:10px;"></p>
+</div>
+
+<script>
+    const CONFIG = {
+        TARGET_LAT: 10.70978380304752, 
+        TARGET_LON: 106.59641122963633,
+        MAX_DIST: 800, 
+        MODEL_URL: 'https://justadudewhohacks.github.io/face-api.js/models',
+        GAS_URL: "https://script.google.com/macros/s/AKfycbySYbJ8yOOC4B8wVE6dwIUoC4Ark9cdujmQGLQ7QwKNSc-QNoMcf1PMw7CkROFUuuea/exec"
+    };
+
+    let db, currentAction = '', modelsLoaded = false, scanTimer;
+    const video = document.getElementById('video');
+    const overlay = document.getElementById('overlay');
+
+    const request = indexedDB.open("Thues18_Final", 1);
+    request.onupgradeneeded = e => e.target.result.createObjectStore("logs", { keyPath: "id", autoIncrement: true });
+    request.onsuccess = e => { db = e.target.result; renderCalendar(); };
+
+    window.onload = () => { checkUser(); initAI(); startGPS(); };
+
+    function formatDayStr(date) {
+        const d = date.getDate();
+        const m = date.getMonth() + 1;
+        const y = date.getFullYear();
+        return (d < 10 ? '0' + d : d) + '/' + (m < 10 ? '0' + m : m) + '/' + y;
+    }
+
+    // Cập nhật danh xưng Cán bộ công chức
+    function checkUser() {
+        const saved = localStorage.getItem('thues18_user');
+        if(saved) {
+            const user = JSON.parse(saved);
+            document.getElementById('user-form-area').classList.add('hidden');
+            document.getElementById('welcome-area').innerText = `Cán bộ công chức: ${user.name}`;
+            document.getElementById('welcome-area').classList.remove('hidden');
+        }
+    }
+
+    async function initAI() {
+        try {
+            await faceapi.nets.ssdMobilenetv1.loadFromUri(CONFIG.MODEL_URL);
+            modelsLoaded = true;
+            document.getElementById('ai-status').innerText = "Đang nhận diện khuôn mặt ✅";
+        } catch(e) {
+            document.getElementById('ai-status').innerText = "Lỗi nhận diện. Vui lòng reload!";
+        }
+    }
+
+    function startGPS() {
+        navigator.geolocation.watchPosition(pos => {
+            const d = calcDist(pos.coords.latitude, pos.coords.longitude, CONFIG.TARGET_LAT, CONFIG.TARGET_LON);
+            const msgContainer = document.querySelector('.marquee-status');
+            const msgText = document.getElementById('status-msg');
+            
+            if(d <= CONFIG.MAX_DIST) {
+                msgText.innerHTML = "📍 VỊ TRÍ HỢP LỆ ✅ ĐÃ XÁC THỰC TẠI CƠ SỞ 18 • ";
+                msgContainer.style.background = "#0f9d58"; // Chuyển xanh khi hợp lệ
+            } else {
+                msgText.innerHTML = "VUI LÒNG BẬT ĐỊNH VỊ • ĐANG NGOÀI PHẠM VI CƠ SỞ • VUI LÒNG BẬT ĐỊNH VỊ • ĐANG NGOÀI PHẠM VI CƠ SỞ 18";
+                msgContainer.style.background = "#ff0000"; // Giữ đỏ khi ngoài phạm vi
+            }
+        }, null, {enableHighAccuracy:true});
+    }
+
+    function calcDist(la1, lo1, la2, lo2) {
+        const R = 6371000;
+        const dLat = (la2-la1)*Math.PI/180, dLon = (lo2-lo1)*Math.PI/180;
+        const a = Math.sin(dLat/2)**2 + Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLon/2)**2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+
+    function handleAction(type) {
+        const saved = localStorage.getItem('thues18_user');
+        if(!saved) {
+            const n = document.getElementById('user-name').value.trim();
+            const p = document.getElementById('user-phone').value.trim();
+            if(!n || !p) return alert("Vui lòng điền thông tin cán bộ!");
+            localStorage.setItem('thues18_user', JSON.stringify({name: n, phone: p}));
+            checkUser();
+        }
+        currentAction = type;
+        openCamera();
+    }
+
+    async function openCamera() {
+        document.getElementById('camera-modal').style.display = 'flex';
+        document.getElementById('manual-trigger').style.display = 'none';
+        
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+                video: { facingMode: "user", width: { ideal: 720 } } 
+            });
+            video.srcObject = stream;
+            scanTimer = setTimeout(() => { document.getElementById('manual-trigger').style.display = 'block'; }, 6000);
+            video.onloadedmetadata = () => {
+                overlay.width = video.videoWidth;
+                overlay.height = video.videoHeight;
+                detectFace();
+            };
+        } catch(err) { alert("Không thể mở camera!"); }
+    }
+
+    function enableManual() {
+        const btn = document.getElementById('snap-btn');
+        btn.disabled = false;
+        btn.innerText = "XÁC NHẬN THỦ CÔNG";
+        document.getElementById('ai-status').innerHTML = "<b style='color:orange'>Chế độ thủ công đã bật</b>";
+    }
+
+    async function detectFace() {
+        if(!video.srcObject || !modelsLoaded) return;
+        const detections = await faceapi.detectSingleFace(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }));
+        const ctx = overlay.getContext('2d');
+        ctx.clearRect(0, 0, overlay.width, overlay.height);
+        const btn = document.getElementById('snap-btn');
+        const status = document.getElementById('ai-status');
+
+        if (detections) {
+            const dims = faceapi.matchDimensions(overlay, video, true);
+            const resized = faceapi.resizeResults(detections, dims);
+            faceapi.draw.drawDetections(overlay, resized);
+            status.innerHTML = "<b style='color:#0f9d58'>ĐÃ NHẬN DIỆN ✅</b>";
+            btn.disabled = false;
+            btn.innerText = "GỬI DỮ LIỆU";
+            btn.style.background = "var(--success)";
+        } else {
+            status.innerText = "Vui lòng giữ thẳng khuôn mặt...";
+            if(btn.innerText !== "XÁC NHẬN THỦ CÔNG") btn.disabled = true;
+        }
+
+        if(document.getElementById('camera-modal').style.display === 'flex') {
+            requestAnimationFrame(detectFace);
+        }
+    }
+
+    function closeCamera() {
+        clearTimeout(scanTimer);
+        if(video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+        document.getElementById('camera-modal').style.display = 'none';
+    }
+
+    async function takeSnapshot() {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        const imgData = canvas.toDataURL('image/jpeg', 0.5);
+        
+        const user = JSON.parse(localStorage.getItem('thues18_user'));
+        const now = new Date();
+        const log = {
+            type: currentAction,
+            name: user.name,
+            phone: user.phone,
+            date: formatDayStr(now),
+            time: now.toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'}),
+            img: imgData
+        };
+
+        const tx = db.transaction("logs", "readwrite");
+        tx.objectStore("logs").add(log);
+        fetch(CONFIG.GAS_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(log) });
+        alert("Chấm công hoàn tất!");
+        closeCamera();
+        renderCalendar();
+    }
+
+    function renderCalendar() {
+        if(!db) return;
+        const grid = document.getElementById('calendar-grid');
+        while(grid.children.length > 7) grid.removeChild(grid.lastChild);
+
+        const now = new Date();
+        const m = now.getMonth(), y = now.getFullYear();
+        document.getElementById('cur-month').innerText = `${m+1}/${y}`;
+
+        const firstDay = new Date(y, m, 1).getDay();
+        const daysInMonth = new Date(y, m + 1, 0).getDate();
+        const offset = (firstDay === 0 ? 6 : firstDay - 1);
+
+        const tx = db.transaction("logs").objectStore("logs");
+        const allLogs = [];
+        tx.openCursor().onsuccess = e => {
+            const cursor = e.target.result;
+            if(cursor) { allLogs.push(cursor.value); cursor.continue(); }
+            else {
+                for(let i=0; i<offset; i++) grid.appendChild(Object.assign(document.createElement('div'), {className:'cal-day'}));
+                for(let d=1; d<=daysInMonth; d++) {
+                    const div = document.createElement('div');
+                    div.className = 'cal-day';
+                    if(d === now.getDate() && m === now.getMonth()) div.style.background = "#fffde7";
+                    
+                    const dateStr = (d < 10 ? '0'+d : d) + '/' + (m+1 < 10 ? '0'+(m+1) : m+1) + '/' + y;
+                    const dayLogs = allLogs.filter(l => l.date === dateStr);
+                    
+                    div.innerHTML = `<span class="num">${d}</span>`;
+                    dayLogs.forEach(l => {
+                        const s = document.createElement('span');
+                        s.className = `check-time ${l.type === 'VÀO CA' ? 'time-in' : 'time-out'}`;
+                        s.innerText = `${l.time} ${l.type === 'VÀO CA' ? 'V' : 'R'}`;
+                        s.onclick = (e) => { e.stopPropagation(); showPhoto(l); };
+                        div.appendChild(s);
+                    });
+                    grid.appendChild(div);
+                }
+            }
+        };
+    }
+
+    function showPhoto(log) {
+        document.getElementById('view-img').src = log.img;
+        document.getElementById('view-info').innerText = `${log.type}: ${log.time} (${log.date})`;
+        document.getElementById('photo-viewer').style.display = 'flex';
+    }
+</script>
+</body>
+</html>
